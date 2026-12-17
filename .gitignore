@@ -1,0 +1,16 @@
+node_modules/
+backend/vendor/
+backend/.env
+backend/.env.testing
+backend/storage/*.key
+backend/storage/logs/*.log
+backend/storage/framework/cache/data/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/bootstrap/cache/*.php
+frontend/tsconfig.tsbuildinfo
+backend/database/*.sqlite*
+frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
+.DS_Store
