@@ -27,7 +27,7 @@ npm run dev
 
 Open **http://localhost:5173**. The Vite server proxies `/api` and `/sanctum` to Laravel; the browser never calls `localhost:8000` directly. The demo opens automatically in a fresh browser when `APP_DEMO=true`. Demo credentials: **alex@opsflow.demo / demo-password**. Use **Sign out** to see the sign-in and registration screens. The demo also includes a separate Northstar Labs workspace to demonstrate tenant switching and isolation.
 
-Alternatively, run `docker compose up --build` from the project root for a PostgreSQL-backed development stack. The Compose setup is provided but was not executed in this workspace because Docker is not installed here.
+Alternatively, copy the environment template (`cp .env.example .env`, set `POSTGRES_PASSWORD`) and run `docker compose up --build` from the project root for a PostgreSQL-backed development stack. The Compose setup is provided but was not executed in this workspace because Docker is not installed here.
 
 ## Features
 
