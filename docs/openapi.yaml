@@ -1,0 +1,597 @@
+openapi: 3.0.3
+info:
+  title: OpsFlow API
+  version: 1.0.0
+  description: Multi-tenant operations API. Use session cookies for the SPA or a Sanctum bearer token for API clients.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+  - sessionAuth: []
+paths:
+  /auth/login:
+    post:
+      summary: Sign in with a session cookie
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+      responses:
+        "200":
+          description: Signed in
+        "422":
+          description: Invalid credentials
+  /auth/register:
+    post:
+      summary: Register a user and first workspace
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - email
+                - password
+                - password_confirmation
+                - organization
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                password_confirmation:
+                  type: string
+                organization:
+                  type: string
+      responses:
+        "201":
+          description: User and workspace created
+  /auth/token:
+    post:
+      summary: Issue a Sanctum bearer token
+      security: []
+      responses:
+        "200":
+          description: Token returned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Login"
+  /auth/demo:
+    post:
+      summary: Enter the seeded demo (only when APP_DEMO=true)
+      security: []
+      responses:
+        "200":
+          description: Signed in
+        "404":
+          description: Demo disabled
+  /auth/me:
+    get:
+      summary: Current user and workspaces
+      responses:
+        "200":
+          description: User
+  /auth/logout:
+    post:
+      summary: Sign out and revoke current bearer token if present
+      responses:
+        "200":
+          description: Signed out
+  /organizations:
+    get:
+      summary: List user workspaces
+      responses:
+        "200":
+          description: Workspaces
+    post:
+      summary: Create a workspace
+      responses:
+        "201":
+          description: Workspace created
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Workspace"
+  /organizations/{organization}:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+    get:
+      summary: Workspace details
+      responses:
+        "200":
+          description: Workspace
+    patch:
+      summary: Update workspace name
+      responses:
+        "200":
+          description: Workspace updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Workspace"
+  /organizations/{organization}/dashboard:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+    get:
+      summary: Dashboard metrics and recent records
+      responses:
+        "200":
+          description: Dashboard data
+  /organizations/{organization}/export/tasks:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+    get:
+      summary: Export tasks as CSV
+      responses:
+        "200":
+          description: CSV download
+  /organizations/{organization}/projects:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+    get:
+      summary: List projects
+      responses:
+        "200":
+          description: Projects
+    post:
+      summary: Create a project
+      responses:
+        "201":
+          description: Project created
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Project"
+  /organizations/{organization}/projects/{project}:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+      - $ref: "#/components/parameters/Project"
+    get:
+      summary: Project details
+      responses:
+        "200":
+          description: Project
+    patch:
+      summary: Update project
+      responses:
+        "200":
+          description: Updated project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Project"
+    delete:
+      summary: Delete project and its tasks
+      responses:
+        "200":
+          description: Deleted
+  /organizations/{organization}/tasks:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+    get:
+      summary: List tasks (supports project_id, status, priority, assignee, mine, search)
+      responses:
+        "200":
+          description: Tasks
+    post:
+      summary: Create a task
+      responses:
+        "201":
+          description: Task created
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Task"
+  /organizations/{organization}/tasks/{task}:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+      - $ref: "#/components/parameters/Task"
+    get:
+      summary: Task details and comments
+      responses:
+        "200":
+          description: Task
+    patch:
+      summary: Update task; state transitions are enforced
+      responses:
+        "200":
+          description: Updated task
+        "422":
+          description: Invalid transition
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Task"
+    delete:
+      summary: Delete task
+      responses:
+        "200":
+          description: Deleted
+  /organizations/{organization}/tasks/{task}/comments:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+      - $ref: "#/components/parameters/Task"
+    get:
+      summary: List comments
+      responses:
+        "200":
+          description: Comments
+    post:
+      summary: Add a comment
+      responses:
+        "201":
+          description: Comment created
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Comment"
+  /organizations/{organization}/approvals:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+    get:
+      summary: List approvals
+      responses:
+        "200":
+          description: Approvals
+    post:
+      summary: Request approval
+      responses:
+        "201":
+          description: Approval requested
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Approval"
+  /organizations/{organization}/approvals/{approval}/decision:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+      - $ref: "#/components/parameters/Approval"
+    post:
+      summary: Approve or reject (not your own request)
+      responses:
+        "200":
+          description: Decision recorded
+        "422":
+          description: Already decided or self-approval
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Decision"
+  /organizations/{organization}/members:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+    get:
+      summary: List members
+      responses:
+        "200":
+          description: Members
+  /organizations/{organization}/members/{member}:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+      - $ref: "#/components/parameters/Member"
+    patch:
+      summary: Change role
+      responses:
+        "200":
+          description: Role updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberRole"
+    delete:
+      summary: Remove member
+      responses:
+        "200":
+          description: Removed
+  /organizations/{organization}/invitations:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+    get:
+      summary: List pending invitations
+      responses:
+        "200":
+          description: Invitations
+    post:
+      summary: Create invitation and return shareable token once
+      responses:
+        "201":
+          description: Invitation and token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Invitation"
+  /organizations/{organization}/invitations/{invitation}:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+      - $ref: "#/components/parameters/Invitation"
+    delete:
+      summary: Revoke invitation
+      responses:
+        "200":
+          description: Revoked
+  /invitations/accept:
+    post:
+      summary: Accept invitation using invited email
+      responses:
+        "200":
+          description: Joined workspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptInvitation"
+  /organizations/{organization}/activity:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+    get:
+      summary: Workspace audit timeline
+      responses:
+        "200":
+          description: Activity
+  /organizations/{organization}/notifications:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+    get:
+      summary: Current user notifications
+      responses:
+        "200":
+          description: Notifications
+  /organizations/{organization}/notifications/read:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+    post:
+      summary: Mark all or one notification read
+      responses:
+        "200":
+          description: Marked read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationRead"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: opsflow_session
+  parameters:
+    Organization:
+      name: organization
+      in: path
+      required: true
+      schema:
+        type: integer
+    Project:
+      name: project
+      in: path
+      required: true
+      schema:
+        type: integer
+    Task:
+      name: task
+      in: path
+      required: true
+      schema:
+        type: integer
+    Approval:
+      name: approval
+      in: path
+      required: true
+      schema:
+        type: integer
+    Member:
+      name: member
+      in: path
+      required: true
+      schema:
+        type: integer
+    Invitation:
+      name: invitation
+      in: path
+      required: true
+      schema:
+        type: integer
+  schemas:
+    Login:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+        device_name:
+          type: string
+    Workspace:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          maxLength: 100
+    Project:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 150
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+            - active
+            - on_hold
+            - completed
+            - archived
+        color:
+          type: string
+        due_date:
+          type: string
+          format: date
+          nullable: true
+    Task:
+      type: object
+      properties:
+        project_id:
+          type: integer
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+            - todo
+            - in_progress
+            - in_review
+            - done
+            - blocked
+        priority:
+          type: string
+          enum:
+            - low
+            - medium
+            - high
+            - urgent
+        assignee_id:
+          type: integer
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+    Comment:
+      type: object
+      required:
+        - body
+      properties:
+        body:
+          type: string
+          maxLength: 3000
+    Approval:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+        project_id:
+          type: integer
+          nullable: true
+    Decision:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - approved
+            - rejected
+        decision_note:
+          type: string
+          nullable: true
+          maxLength: 2000
+    MemberRole:
+      type: object
+      required:
+        - role
+      properties:
+        role:
+          type: string
+          enum:
+            - admin
+            - member
+            - viewer
+    Invitation:
+      type: object
+      required:
+        - email
+        - role
+      properties:
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum:
+            - admin
+            - member
+            - viewer
+    AcceptInvitation:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          minLength: 64
+          maxLength: 64
+    NotificationRead:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: Omit to mark all notifications read.
