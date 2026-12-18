@@ -2,13 +2,13 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: opsflow
-      POSTGRES_USER: opsflow
-      POSTGRES_PASSWORD: opsflow_dev_only
+      POSTGRES_DB: ${POSTGRES_DB:-opsflow}
+      POSTGRES_USER: ${POSTGRES_USER:-opsflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set - copy .env.example to .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U opsflow -d opsflow"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-opsflow} -d ${POSTGRES_DB:-opsflow}"]
       interval: 5s
       timeout: 3s
       retries: 15
@@ -24,9 +24,9 @@ services:
       DB_CONNECTION: pgsql
       DB_HOST: db
       DB_PORT: 5432
-      DB_DATABASE: opsflow
-      DB_USERNAME: opsflow
-      DB_PASSWORD: opsflow_dev_only
+      DB_DATABASE: ${POSTGRES_DB:-opsflow}
+      DB_USERNAME: ${POSTGRES_USER:-opsflow}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set - copy .env.example to .env}
       SESSION_DRIVER: database
       CACHE_STORE: database
       QUEUE_CONNECTION: database
