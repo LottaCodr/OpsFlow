@@ -2572,3 +2572,51 @@ svg {
     animation: none !important;
   }
 }
+
+/* P0: pagination controls, comment actions, notification actions */
+.load-more-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px 0 4px;
+}
+.load-more-row .muted {
+  font-size: 13px;
+  color: #8a94a8;
+}
+.comment-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 5px;
+}
+.comment-actions button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #8a94a8;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.comment-actions button:hover {
+  color: #7765f3;
+}
+.comment-edit-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 7px;
+}
+.notification-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.notification-actions .notification-delete {
+  color: #8a94a8;
+  display: grid;
+  place-items: center;
+}
+.notification-actions .notification-delete:hover {
+  color: #eb6b78;
+}

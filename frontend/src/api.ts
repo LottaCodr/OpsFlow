@@ -68,6 +68,17 @@ export async function api<T>(
 }
 export const get = <T>(path: string) =>
   api<{ data: T }>(path).then((r) => r.data);
+export interface PageMeta {
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+}
+export interface Paged<T> {
+  data: T[];
+  meta: PageMeta;
+}
+export const getPaged = <T>(path: string) => api<Paged<T>>(path);
 export const mutate = <T>(path: string, method: string, data?: unknown) =>
   api<{ data: T; token?: string }>(path, {
     method,

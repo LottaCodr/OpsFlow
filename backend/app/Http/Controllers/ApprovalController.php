@@ -6,6 +6,7 @@ use App\Models\Approval;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Services\AuditService;
+use App\Support\Paginates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 class ApprovalController
 {
+    use Paginates;
+
     public function index(Request $request): JsonResponse
     {
         $query = Approval::with(['project:id,name,color', 'requester:id,name,email', 'reviewer:id,name,email']);
@@ -22,7 +25,7 @@ class ApprovalController
             $query->where('status', $request->string('status'));
         }
 
-return response()->json(['data' => $query->latest()->get()]);
+        return $this->paged($query->latest(), $request);
     }
 
     public function store(Request $request, Organization $organization, AuditService $audit): JsonResponse

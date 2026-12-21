@@ -10,13 +10,14 @@ import {
 import { base, useApp } from "../context";
 import {
   Avatar,
+  Button,
   Empty,
   ErrorBox,
   Loading,
   SearchInput,
   formatDate,
   relative,
-  useResource,
+  usePaged,
 } from "../ui";
 import type { Activity } from "../types";
 const icons: Record<string, typeof ActivityIcon> = {
@@ -30,11 +31,15 @@ const icons: Record<string, typeof ActivityIcon> = {
 export default function ActivityPage() {
   const { org } = useApp();
   const [search, setSearch] = useState("");
-  const { data, isLoading, error } = useResource<Activity[]>(
-    base(org) + "/activity",
-    "activity",
-    org,
-  );
+  const {
+    items: data,
+    isLoading,
+    error,
+    hasMore,
+    loadingMore,
+    loadMore,
+    meta,
+  } = usePaged<Activity>(base(org) + "/activity", "activity", org);
   if (isLoading) return <Loading />;
   if (error) return <ErrorBox message={error.message} />;
   const filtered = (data || []).filter((a) =>
@@ -108,6 +113,18 @@ export default function ActivityPage() {
           />
         )}
       </section>
+      <div className="load-more-row">
+        {hasMore && (
+          <Button variant="secondary" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? "Loading…" : "Load more"}
+          </Button>
+        )}
+        {meta && data.length < meta.total && (
+          <span className="muted">
+            Showing {data.length} of {meta.total} events
+          </span>
+        )}
+      </div>
     </div>
   );
 }

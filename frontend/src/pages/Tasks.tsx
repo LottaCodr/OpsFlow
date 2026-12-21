@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarDays,
@@ -32,6 +32,7 @@ import {
   Status,
   formatDate,
   relative,
+  usePaged,
   useResource,
   useToast,
 } from "../ui";
@@ -54,19 +55,21 @@ export default function Tasks() {
   const [view, setView] = useState("board");
   const [newTask, setNewTask] = useState(false);
   const [params, setParams] = useSearchParams();
-  const taskId = params.get("task");
+  const routeParams = useParams();
+  const navigate = useNavigate();
+  const taskId = params.get("task") || routeParams.id || null;
   const [drag, setDrag] = useState<number | null>(null);
   const [over, setOver] = useState("");
   const qc = useQueryClient();
   const toast = useToast();
-  const tasks = useResource<Task[]>(base(org) + "/tasks", "tasks", org);
+  const tasks = usePaged<Task>(base(org) + "/tasks?per_page=200", "tasks", org);
   const projects = useResource<Project[]>(
-    base(org) + "/projects",
+    base(org) + "/projects?per_page=100",
     "projects",
     org,
   );
   const canWrite = role !== "viewer";
-  const filtered = (tasks.data || []).filter(
+  const filtered = tasks.items.filter(
     (t) =>
       t.title.toLowerCase().includes(search.toLowerCase()) &&
       (!status || t.status === status) &&
@@ -84,8 +87,27 @@ export default function Tasks() {
     }
   };
   const open = (id: number) => setParams({ task: String(id) });
+  const closeDetail = () => navigate("/tasks", { replace: true });
   if (tasks.isLoading) return <Loading />;
   if (tasks.error) return <ErrorBox message={tasks.error.message} />;
+  const loadMore = (
+    <div className="load-more-row">
+      {tasks.hasMore && (
+        <Button
+          variant="secondary"
+          onClick={tasks.loadMore}
+          disabled={tasks.loadingMore}
+        >
+          {tasks.loadingMore ? "Loading…" : "Load more"}
+        </Button>
+      )}
+      {tasks.meta && tasks.items.length < tasks.meta.total && (
+        <span className="muted">
+          Showing {tasks.items.length} of {tasks.meta.total} tasks
+        </span>
+      )}
+    </div>
+  );
   return (
     <div className="page-enter">
       <div className="page-heading">
@@ -298,19 +320,19 @@ export default function Tasks() {
           </div>
         </section>
       )}
-      {newTask && <TaskForm onClose={() => setNewTask(false)} />}{" "}
-      {taskId && (
-        <TaskDetail id={Number(taskId)} onClose={() => setParams({})} />
-      )}
+      {newTask && <TaskForm onClose={() => setNewTask(false)} />} {loadMore}
+      {taskId && <TaskDetail id={Number(taskId)} onClose={closeDetail} />}
     </div>
   );
 }
 
 function TaskDetail({ id, onClose }: { id: number; onClose: () => void }) {
-  const { org, role } = useApp();
+  const { org, user, role } = useApp();
   const [edit, setEdit] = useState(false);
   const [remove, setRemove] = useState(false);
   const [body, setBody] = useState("");
+  const [editingComment, setEditingComment] = useState<number | null>(null);
+  const [editBody, setEditBody] = useState("");
   const [error, setError] = useState("");
   const qc = useQueryClient();
   const toast = useToast();
@@ -323,6 +345,35 @@ function TaskDetail({ id, onClose }: { id: number; onClose: () => void }) {
     queryFn: () => get<Comment[]>(base(org) + "/tasks/" + id + "/comments"),
   });
   const canWrite = role !== "viewer";
+  const canManage = ["owner", "admin"].includes(role);
+  const saveEdit = async (e: React.FormEvent, commentId: number) => {
+    e.preventDefault();
+    setError("");
+    try {
+      await mutate(
+        base(org) + "/tasks/" + id + "/comments/" + commentId,
+        "PATCH",
+        { body: editBody },
+      );
+      setEditingComment(null);
+      qc.invalidateQueries({ queryKey: ["comments", org.id, id] });
+      toast("Comment updated.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not update comment.");
+    }
+  };
+  const removeComment = async (commentId: number) => {
+    try {
+      await mutate(
+        base(org) + "/tasks/" + id + "/comments/" + commentId,
+        "DELETE",
+      );
+      qc.invalidateQueries({ queryKey: ["comments", org.id, id] });
+      toast("Comment deleted.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not delete comment.");
+    }
+  };
   const post = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -397,7 +448,47 @@ function TaskDetail({ id, onClose }: { id: number; onClose: () => void }) {
                       {c.user?.name || "Someone"}{" "}
                       <small>{relative(c.created_at)}</small>
                     </strong>
-                    <p>{c.body}</p>
+                    {editingComment === c.id ? (
+                      <form onSubmit={(e) => saveEdit(e, c.id)}>
+                        <textarea
+                          rows={2}
+                          required
+                          value={editBody}
+                          onChange={(e) => setEditBody(e.target.value)}
+                        />
+                        <div className="comment-edit-actions">
+                          <Button type="submit">Save</Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => setEditingComment(null)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </form>
+                    ) : (
+                      <>
+                        <p>{c.body}</p>
+                        {(c.user?.id === user.id || canManage) && (
+                          <div className="comment-actions">
+                            {c.user?.id === user.id && (
+                              <button
+                                onClick={() => {
+                                  setEditingComment(c.id);
+                                  setEditBody(c.body);
+                                }}
+                              >
+                                Edit
+                              </button>
+                            )}
+                            <button onClick={() => removeComment(c.id)}>
+                              Delete
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
                   </div>
                 </div>
               ))}

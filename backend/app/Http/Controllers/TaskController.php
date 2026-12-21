@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Services\AuditService;
 use App\Services\TaskWorkflow;
+use App\Support\Paginates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,8 @@ use Illuminate\Validation\ValidationException;
 
 class TaskController
 {
+    use Paginates;
+
     public function index(Request $request): JsonResponse
     {
         $query = Task::with(['project:id,name,color', 'assignee:id,name,email']);
@@ -36,10 +39,14 @@ class TaskController
             $query->where('assignee_id', $request->user()->id);
         }
         if ($request->filled('search')) {
-            $query->whereRaw('LOWER(title) LIKE ?', ['%'.strtolower($request->string('search')).'%']);
+            $term = '%'.strtolower($request->string('search')).'%';
+            $query->where(function ($q) use ($term): void {
+                $q->whereRaw('LOWER(title) LIKE ?', [$term])
+                    ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$term]);
+            });
         }
 
-        return response()->json(['data' => $query->latest()->get()]);
+        return $this->paged($query->latest(), $request);
     }
 
     public function show(Organization $organization, Task $task): JsonResponse
@@ -112,6 +119,39 @@ class TaskController
         });
 
         return response()->json(['data' => $comment->load('user:id,name,email')], 201);
+    }
+
+    public function updateComment(Request $request, Organization $organization, Task $task, Comment $comment, AuditService $audit): JsonResponse
+    {
+        Gate::authorize('write', $organization);
+        abort_unless($comment->task_id === $task->id, 404);
+        if ($comment->user_id !== $request->user()->id) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('You can only edit your own comments.');
+        }
+        $data = $request->validate(['body' => 'required|string|max:3000']);
+        $comment = DB::transaction(function () use ($data, $comment, $task, $request, $organization, $audit): Comment {
+            $comment->update($data);
+            $audit->record($organization, $request->user(), 'comment.updated', $task, ['title' => $task->title]);
+
+            return $comment;
+        });
+
+        return response()->json(['data' => $comment->fresh()->load('user:id,name,email')]);
+    }
+
+    public function destroyComment(Request $request, Organization $organization, Task $task, Comment $comment, AuditService $audit): JsonResponse
+    {
+        Gate::authorize('write', $organization);
+        abort_unless($comment->task_id === $task->id, 404);
+        if ($comment->user_id !== $request->user()->id && ! Gate::allows('manageMembers', $organization)) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('You can only delete your own comments.');
+        }
+        DB::transaction(function () use ($comment, $task, $request, $organization, $audit): void {
+            $audit->record($organization, $request->user(), 'comment.deleted', $task, ['title' => $task->title]);
+            $comment->delete();
+        });
+
+        return response()->json(['message' => 'Comment deleted.']);
     }
 
     private function validated(Request $request, Organization $organization, bool $partial = false): array

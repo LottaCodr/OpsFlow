@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  backend:
+    name: Backend tests (Pest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, xml, curl, zip, sqlite3, pdo_sqlite
+          coverage: none
+      - name: Install dependencies
+        run: composer install --no-progress --prefer-dist --no-interaction
+        working-directory: backend
+      - name: Prepare environment
+        working-directory: backend
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      - name: Run feature tests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          php -d memory_limit=1G artisan test 2>&1 | tee test-output.txt
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            python3 scripts/annotate-pest.py test-output.txt
+            php -d memory_limit=1G artisan test --filter "counts and deletes only the current user notifications" 2>&1 | tee retry-output.txt
+            python3 scripts/annotate-pest.py retry-output.txt
+            {
+              echo "### Backend Pest failure"
+              echo ""
+              echo "Full suite output:"
+              echo '```'
+              cat test-output.txt
+              echo '```'
+              echo ""
+              echo "Filtered rerun of the failing test:"
+              echo '```'
+              cat retry-output.txt
+              echo '```'
+            } > failure-comment.md
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              gh pr comment "${{ github.event_pull_request_number || github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file failure-comment.md || true
+            fi
+          fi
+          exit "$status"
+        working-directory: backend
+
+  frontend:
+    name: Frontend typecheck and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+        working-directory: frontend
+      - name: Build (tsc + vite)
+        run: npm run build
+        working-directory: frontend
+
+  browser:
+    name: Playwright browser tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, xml, curl, zip, sqlite3, pdo_sqlite
+          coverage: none
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install backend dependencies
+        run: composer install --no-progress --prefer-dist --no-interaction
+        working-directory: backend
+      - name: Prepare backend (SQLite + seed)
+        working-directory: backend
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+          touch database/database.sqlite
+          php artisan migrate --seed
+      - name: Install frontend dependencies
+        run: npm ci --no-audit --no-fund
+        working-directory: frontend
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Run browser tests
+        run: npx playwright test
+        working-directory: frontend
