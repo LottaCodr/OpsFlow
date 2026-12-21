@@ -1,5 +1,7 @@
 # OpsFlow — operations, in flow.
 
+[![CI](https://github.com/LottaCodr/OpsFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/LottaCodr/OpsFlow/actions/workflows/ci.yml)
+
 A runnable **Laravel 12 API + React/TypeScript frontend** for a multi-tenant operations workspace. It includes a seeded demo, project and task management, approvals, team invitations and roles, activity history, notifications, a dashboard, and CSV export.
 
 ## Start locally
@@ -58,6 +60,8 @@ npm test
 ```
 
 The browser project-creation test adds a project to the demo database. Run `php artisan migrate:fresh --seed` to reset demo data when needed.
+
+CI (`.github/workflows/ci.yml`) runs all three suites on every push and pull request: Pest feature tests, the `tsc`/Vite production build, and Playwright against a freshly seeded SQLite database. Playwright starts the backend and frontend automatically via `webServer` when they are not already running.
 
 ## API
 

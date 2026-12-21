@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Services\AuditService;
+use App\Support\Paginates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,17 +14,23 @@ use Illuminate\Validation\Rule;
 
 class ProjectController
 {
+    use Paginates;
+
     public function index(Request $request): JsonResponse
     {
         $query = Project::with('owner:id,name,email')->withCount(['tasks', 'tasks as completed_tasks_count' => fn ($q) => $q->where('status', 'done')]);
         if ($request->filled('search')) {
-            $query->whereRaw('LOWER(name) LIKE ?', ['%'.strtolower($request->string('search')).'%']);
+            $term = '%'.strtolower($request->string('search')).'%';
+            $query->where(function ($q) use ($term): void {
+                $q->whereRaw('LOWER(name) LIKE ?', [$term])
+                    ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$term]);
+            });
         }
         if ($request->filled('status')) {
             $query->where('status', $request->string('status'));
         }
 
-        return response()->json(['data' => $query->latest()->get()]);
+        return $this->paged($query->latest(), $request);
     }
 
     public function show(Organization $organization, Project $project): JsonResponse

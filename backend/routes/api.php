@@ -43,6 +43,8 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('/tasks/{task}', [TaskController::class, 'destroy']);
             Route::get('/tasks/{task}/comments', [TaskController::class, 'comments']);
             Route::post('/tasks/{task}/comments', [TaskController::class, 'comment']);
+            Route::patch('/tasks/{task}/comments/{comment}', [TaskController::class, 'updateComment']);
+            Route::delete('/tasks/{task}/comments/{comment}', [TaskController::class, 'destroyComment']);
             Route::get('/approvals', [ApprovalController::class, 'index']);
             Route::post('/approvals', [ApprovalController::class, 'store']);
             Route::post('/approvals/{approval}/decision', [ApprovalController::class, 'decision']);
@@ -51,9 +53,12 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('/members/{member}', [TeamController::class, 'destroy']);
             Route::get('/invitations', [InvitationController::class, 'index']);
             Route::post('/invitations', [InvitationController::class, 'store']);
+            Route::post('/invitations/{invitation}/resend', [InvitationController::class, 'resend']);
             Route::delete('/invitations/{invitation}', [InvitationController::class, 'destroy']);
             Route::get('/activity', [ActivityController::class, 'index']);
             Route::get('/notifications', [NotificationController::class, 'index']);
+            Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+            Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy']);
             Route::post('/notifications/read', [NotificationController::class, 'read']);
         });
     });

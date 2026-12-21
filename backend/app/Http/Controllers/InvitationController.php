@@ -6,6 +6,7 @@ use App\Models\Invitation;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Services\AuditService;
+use App\Support\Paginates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,11 +17,29 @@ use Illuminate\Validation\ValidationException;
 
 class InvitationController
 {
-    public function index(Organization $organization): JsonResponse
+    use Paginates;
+
+    public function index(Request $request, Organization $organization): JsonResponse
     {
         Gate::authorize('manageMembers', $organization);
+        $query = Invitation::with('inviter:id,name')->whereNull('accepted_at')->where('expires_at', '>', now());
 
-        return response()->json(['data' => Invitation::with('inviter:id,name')->whereNull('accepted_at')->latest()->get()]);
+        return $this->paged($query->latest(), $request);
+    }
+
+    public function resend(Request $request, Organization $organization, Invitation $invitation, AuditService $audit): JsonResponse
+    {
+        Gate::authorize('manageMembers', $organization);
+        if ($invitation->accepted_at) {
+            throw ValidationException::withMessages(['invitation' => 'This invitation has already been accepted.']);
+        }
+        $token = Str::random(64);
+        DB::transaction(function () use ($invitation, $token, $organization, $request, $audit): void {
+            $invitation->update(['token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(7)]);
+            $audit->record($organization, $request->user(), 'invitation.resent', $invitation, ['email' => $invitation->email]);
+        });
+
+        return response()->json(['data' => $invitation->fresh(), 'token' => $token]);
     }
 
     public function store(Request $request, Organization $organization, AuditService $audit): JsonResponse

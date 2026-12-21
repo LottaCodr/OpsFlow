@@ -102,6 +102,20 @@ export default function Team() {
       toast(e instanceof Error ? e.message : "Could not revoke invitation.");
     }
   };
+  const resend = async (id: number) => {
+    try {
+      const r = await mutate<Invitation>(
+        base(org) + "/invitations/" + id + "/resend",
+        "POST",
+      );
+      setLink(window.location.origin + "/invite?token=" + r.token);
+      setInvite(true);
+      qc.invalidateQueries({ queryKey: ["invitations", org.id] });
+      toast("Invitation resent — share the new link.");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Could not resend invitation.");
+    }
+  };
   if (members.isLoading) return <Loading />;
   if (members.error) return <ErrorBox message={members.error.message} />;
   const filtered = (members.data || []).filter(
@@ -251,6 +265,9 @@ export default function Team() {
                 <small>Expires {formatDate(i.expires_at)}</small>
               </div>
               <span className="role-badge">{i.role}</span>
+              <Button variant="ghost" onClick={() => resend(i.id)}>
+                Resend
+              </Button>
               <Button variant="ghost" onClick={() => revoke(i.id)}>
                 Revoke
               </Button>

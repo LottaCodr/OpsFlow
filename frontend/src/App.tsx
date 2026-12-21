@@ -30,7 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { api, ApiError, clearCsrf, get, mutate } from "./api";
-import { AppContext } from "./context";
+import { AppContext, useApp } from "./context";
 import {
   Avatar,
   Button,
@@ -43,7 +43,7 @@ import {
   ToastProvider,
   useToast,
 } from "./ui";
-import type { Notification, Organization, Project, Task, User } from "./types";
+import type { Organization, Project, Task, User } from "./types";
 import Dashboard from "./pages/Dashboard";
 import Projects from "./pages/Projects";
 import Tasks from "./pages/Tasks";
@@ -146,22 +146,24 @@ export default function App() {
   };
   const role = org?.role || org?.pivot?.role || "member";
   const organizations = user?.organizations || [];
-  const notifications = useQuery({
-    queryKey: ["notifications", org?.id],
+  const unreadCount = useQuery({
+    queryKey: ["unread-count", org?.id],
     queryFn: () =>
-      get<Notification[]>(`/organizations/${org!.id}/notifications`),
-    enabled: !!org,
-  });
-  const unread = notifications.data?.filter((n) => !n.read_at).length || 0;
-  const pendingApprovals = useQuery({
-    queryKey: ["pending-approvals", org?.id],
-    queryFn: () =>
-      get<import("./types").Approval[]>(
-        `/organizations/${org!.id}/approvals?status=pending`,
+      get<{ count: number }>(
+        `/organizations/${org!.id}/notifications/unread-count`,
       ),
     enabled: !!org,
   });
-  const pendingCount = pendingApprovals.data?.length || 0;
+  const unread = unreadCount.data?.count || 0;
+  const pendingApprovals = useQuery({
+    queryKey: ["pending-approvals", org?.id],
+    queryFn: () =>
+      api<{ data: unknown[]; meta: { total: number } }>(
+        `/organizations/${org!.id}/approvals?status=pending&per_page=1`,
+      ),
+    enabled: !!org,
+  });
+  const pendingCount = pendingApprovals.data?.meta.total || 0;
   const active =
     nav.find((n) =>
       n.to === "/"
@@ -346,6 +348,7 @@ export default function App() {
                   <Route path="/projects" element={<Projects />} />
                   <Route path="/projects/:id" element={<Projects />} />
                   <Route path="/tasks" element={<Tasks />} />
+                  <Route path="/tasks/:id" element={<Tasks />} />
                   <Route path="/approvals" element={<Approvals />} />
                   <Route path="/team" element={<Team />} />
                   <Route path="/activity" element={<ActivityPage />} />
@@ -600,35 +603,43 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
 }
 
 function GlobalSearch({ onClose }: { onClose: () => void }) {
+  const { org } = useApp();
   const [term, setTerm] = useState("");
   const navigate = useNavigate();
-  const orgId = Number(localStorage.getItem("opsflow.org")) || undefined;
   const [projects, setProjects] = useState<Project[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
-    get<User>("/auth/me")
-      .then((u) => {
-        const id = orgId || u.organizations?.[0]?.id;
-        if (!id) return;
-        Promise.all([
-          get<Project[]>(`/organizations/${id}/projects`),
-          get<Task[]>(`/organizations/${id}/tasks`),
-        ])
-          .then(([p, t]) => {
-            setProjects(p);
-            setTasks(t);
-          })
-          .catch((e) => setError(e.message));
-      })
-      .catch((e) => setError(e.message));
-  }, [orgId]);
-  const matchingP = projects
-    .filter((p) => p.name.toLowerCase().includes(term.toLowerCase()))
-    .slice(0, 4);
-  const matchingT = tasks
-    .filter((t) => t.title.toLowerCase().includes(term.toLowerCase()))
-    .slice(0, 5);
+    const trimmed = term.trim();
+    if (!trimmed) {
+      setProjects([]);
+      setTasks([]);
+      setError("");
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    const timer = setTimeout(() => {
+      const q = encodeURIComponent(trimmed);
+      Promise.all([
+        get<Project[]>(
+          `/organizations/${org.id}/projects?search=${q}&per_page=4`,
+        ),
+        get<Task[]>(`/organizations/${org.id}/tasks?search=${q}&per_page=5`),
+      ])
+        .then(([p, t]) => {
+          setProjects(p);
+          setTasks(t);
+          setError("");
+        })
+        .catch((e) => setError(e.message))
+        .finally(() => setSearching(false));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [term, org.id]);
+  const matchingP = projects;
+  const matchingT = tasks;
   return (
     <Modal title="Search your workspace" onClose={onClose}>
       <SearchInput
@@ -637,6 +648,7 @@ function GlobalSearch({ onClose }: { onClose: () => void }) {
         placeholder="Search projects and tasks…"
       />
       {error && <p className="error-box">{error}</p>}
+      {searching && <p className="muted">Searching…</p>}
       <div className="search-results">
         <h4>PROJECTS</h4>
         {matchingP.map((p) => (

@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -18,8 +19,8 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { get } from "./api";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { api, get, type Paged } from "./api";
 import type { Organization, User } from "./types";
 
 export const cn = (...items: (string | undefined | false | null)[]) =>
@@ -349,6 +350,49 @@ export function useResource<T>(
     queryFn: () => get<T>(path),
     enabled: !!org && enabled,
   });
+}
+export interface PagedResult<T> {
+  items: T[];
+  meta?: Paged<T>["meta"];
+  isLoading: boolean;
+  error: Error | null;
+  hasMore: boolean;
+  loadingMore: boolean;
+  loadMore: () => void;
+}
+export function usePaged<T>(
+  path: string,
+  key: string,
+  org?: Organization | null,
+  enabled = true,
+): PagedResult<T> {
+  const query = useInfiniteQuery({
+    queryKey: [key, org?.id],
+    queryFn: ({ pageParam }) =>
+      api<Paged<T>>(
+        path + (path.includes("?") ? "&" : "?") + "page=" + pageParam,
+      ),
+    initialPageParam: 1,
+    getNextPageParam: (last: Paged<T>) =>
+      last.meta.current_page < last.meta.last_page
+        ? last.meta.current_page + 1
+        : undefined,
+    enabled: !!org && enabled,
+  });
+  const items = useMemo(
+    () => (query.data?.pages ?? []).flatMap((p) => p.data),
+    [query.data],
+  );
+  const meta = query.data?.pages[query.data.pages.length - 1]?.meta;
+  return {
+    items,
+    meta,
+    isLoading: query.isLoading,
+    error: (query.error as Error | null) ?? null,
+    hasMore: !!query.hasNextPage,
+    loadingMore: query.isFetchingNextPage,
+    loadMore: () => void query.fetchNextPage(),
+  };
 }
 export function useMutationError(error: unknown) {
   return error instanceof Error

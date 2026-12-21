@@ -154,8 +154,10 @@ paths:
   /organizations/{organization}/projects:
     parameters:
       - $ref: "#/components/parameters/Organization"
+      - $ref: "#/components/parameters/Page"
+      - $ref: "#/components/parameters/PerPage"
     get:
-      summary: List projects
+      summary: List projects (supports search over name and description, status)
       responses:
         "200":
           description: Projects
@@ -198,8 +200,10 @@ paths:
   /organizations/{organization}/tasks:
     parameters:
       - $ref: "#/components/parameters/Organization"
+      - $ref: "#/components/parameters/Page"
+      - $ref: "#/components/parameters/PerPage"
     get:
-      summary: List tasks (supports project_id, status, priority, assignee, mine, search)
+      summary: List tasks (supports project_id, status, priority, assignee, mine, search over title and description)
       responses:
         "200":
           description: Tasks
@@ -261,11 +265,44 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/Comment"
+  /organizations/{organization}/tasks/{task}/comments/{comment}:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+      - $ref: "#/components/parameters/Task"
+      - name: comment
+        in: path
+        required: true
+        schema:
+          type: integer
+    patch:
+      summary: Edit a comment (author only)
+      responses:
+        "200":
+          description: Updated
+        "403":
+          description: Not the author
+        "404":
+          description: Comment does not belong to the task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Comment"
+    delete:
+      summary: Delete a comment (author, or owner/admin moderation)
+      responses:
+        "200":
+          description: Deleted
+        "403":
+          description: Not permitted
   /organizations/{organization}/approvals:
     parameters:
       - $ref: "#/components/parameters/Organization"
+      - $ref: "#/components/parameters/Page"
+      - $ref: "#/components/parameters/PerPage"
     get:
-      summary: List approvals
+      summary: List approvals (supports status)
       responses:
         "200":
           description: Approvals
@@ -300,6 +337,8 @@ paths:
   /organizations/{organization}/members:
     parameters:
       - $ref: "#/components/parameters/Organization"
+      - $ref: "#/components/parameters/Page"
+      - $ref: "#/components/parameters/PerPage"
     get:
       summary: List members
       responses:
@@ -328,8 +367,10 @@ paths:
   /organizations/{organization}/invitations:
     parameters:
       - $ref: "#/components/parameters/Organization"
+      - $ref: "#/components/parameters/Page"
+      - $ref: "#/components/parameters/PerPage"
     get:
-      summary: List pending invitations
+      summary: List pending invitations (not accepted, not expired)
       responses:
         "200":
           description: Invitations
@@ -353,6 +394,17 @@ paths:
       responses:
         "200":
           description: Revoked
+  /organizations/{organization}/invitations/{invitation}/resend:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+      - $ref: "#/components/parameters/Invitation"
+    post:
+      summary: Rotate the invitation token, extend expiry seven days, return the new token once
+      responses:
+        "200":
+          description: New token
+        "422":
+          description: Invitation already accepted
   /invitations/accept:
     post:
       summary: Accept invitation using invited email
@@ -368,19 +420,46 @@ paths:
   /organizations/{organization}/activity:
     parameters:
       - $ref: "#/components/parameters/Organization"
+      - $ref: "#/components/parameters/Page"
+      - $ref: "#/components/parameters/PerPage"
     get:
-      summary: Workspace audit timeline
+      summary: Workspace audit timeline (supports action prefix, user_id, from and to date filters)
       responses:
         "200":
           description: Activity
   /organizations/{organization}/notifications:
     parameters:
       - $ref: "#/components/parameters/Organization"
+      - $ref: "#/components/parameters/Page"
+      - $ref: "#/components/parameters/PerPage"
     get:
-      summary: Current user notifications
+      summary: Current user notifications (supports unread=1)
       responses:
         "200":
           description: Notifications
+  /organizations/{organization}/notifications/unread-count:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+    get:
+      summary: Count of unread notifications for the current user
+      responses:
+        "200":
+          description: Unread count
+  /organizations/{organization}/notifications/{notification}:
+    parameters:
+      - $ref: "#/components/parameters/Organization"
+      - name: notification
+        in: path
+        required: true
+        schema:
+          type: integer
+    delete:
+      summary: Delete one of the current user's notifications (404 otherwise)
+      responses:
+        "200":
+          description: Deleted
+        "404":
+          description: Not found
   /organizations/{organization}/notifications/read:
     parameters:
       - $ref: "#/components/parameters/Organization"
@@ -441,6 +520,25 @@ components:
       required: true
       schema:
         type: integer
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Page number (1-based). List responses return a meta object with current_page, last_page, per_page and total.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PerPage:
+      name: per_page
+      in: query
+      required: false
+      description: Items per page (1-200, default 50).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
   schemas:
     Login:
       type: object

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Bell, CheckCheck } from "lucide-react";
+import { Bell, CheckCheck, Trash2 } from "lucide-react";
 import { base, useApp } from "../context";
 import { mutate } from "../api";
 import {
@@ -8,7 +8,7 @@ import {
   ErrorBox,
   Loading,
   relative,
-  useResource,
+  usePaged,
   useToast,
 } from "../ui";
 import type { Notification } from "../types";
@@ -16,7 +16,15 @@ export default function Notifications() {
   const { org } = useApp();
   const qc = useQueryClient();
   const toast = useToast();
-  const notifications = useResource<Notification[]>(
+  const {
+    items: data,
+    isLoading,
+    error,
+    hasMore,
+    loadingMore,
+    loadMore,
+    meta,
+  } = usePaged<Notification>(
     base(org) + "/notifications",
     "notifications",
     org,
@@ -25,14 +33,24 @@ export default function Notifications() {
     try {
       await mutate(base(org) + "/notifications/read", "POST", id ? { id } : {});
       qc.invalidateQueries({ queryKey: ["notifications", org.id] });
+      qc.invalidateQueries({ queryKey: ["unread-count", org.id] });
       if (!id) toast("All notifications marked as read.");
     } catch (e) {
       toast(e instanceof Error ? e.message : "Could not mark as read.");
     }
   };
-  if (notifications.isLoading) return <Loading />;
-  if (notifications.error)
-    return <ErrorBox message={notifications.error.message} />;
+  const remove = async (id: number) => {
+    try {
+      await mutate(base(org) + "/notifications/" + id, "DELETE");
+      qc.invalidateQueries({ queryKey: ["notifications", org.id] });
+      qc.invalidateQueries({ queryKey: ["unread-count", org.id] });
+      toast("Notification deleted.");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Could not delete notification.");
+    }
+  };
+  if (isLoading) return <Loading />;
+  if (error) return <ErrorBox message={error.message} />;
   return (
     <div className="page-enter">
       <div className="page-heading">
@@ -58,7 +76,7 @@ export default function Notifications() {
           <Bell size={21} className="muted" />
         </div>
         <div className="notification-list">
-          {notifications.data?.map((n) => (
+          {data.map((n) => (
             <article key={n.id} className={n.read_at ? "" : "unread"}>
               <div className="notification-icon">
                 <Bell size={19} />
@@ -68,19 +86,40 @@ export default function Notifications() {
                 <p>{n.body || "There is a new update in your workspace."}</p>
                 <small>{relative(n.created_at)}</small>
               </div>
-              {!n.read_at && (
-                <button onClick={() => read(n.id)}>Mark as read</button>
-              )}
+              <div className="notification-actions">
+                {!n.read_at && (
+                  <button onClick={() => read(n.id)}>Mark as read</button>
+                )}
+                <button
+                  aria-label="Delete notification"
+                  className="notification-delete"
+                  onClick={() => remove(n.id)}
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
             </article>
           ))}
         </div>
-        {!notifications.data?.length && (
+        {!data.length && (
           <Empty
             title="You’re all caught up"
             description="New notifications will show up here."
           />
         )}
       </section>
+      <div className="load-more-row">
+        {hasMore && (
+          <Button variant="secondary" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? "Loading…" : "Load more"}
+          </Button>
+        )}
+        {meta && data.length < meta.total && (
+          <span className="muted">
+            Showing {data.length} of {meta.total}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

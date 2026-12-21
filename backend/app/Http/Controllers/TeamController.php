@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Services\AuditService;
+use App\Support\Paginates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,9 +15,11 @@ use Illuminate\Validation\ValidationException;
 
 class TeamController
 {
-    public function index(Organization $organization): JsonResponse
+    use Paginates;
+
+    public function index(Request $request, Organization $organization): JsonResponse
     {
-        return response()->json(['data' => $organization->memberships()->with('user:id,name,email')->get()]);
+        return $this->paged($organization->memberships()->with('user:id,name,email'), $request);
     }
 
     public function update(Request $request, Organization $organization, Membership $member, AuditService $audit): JsonResponse
