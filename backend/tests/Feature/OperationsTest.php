@@ -184,9 +184,7 @@ it('counts and deletes only the current user notifications', function () {
     $this->getJson('/api/v1/organizations/'.$organization->id.'/notifications/unread-count')->assertOk()->assertJsonPath('data.count', 1);
     $id = $this->getJson('/api/v1/organizations/'.$organization->id.'/notifications')->assertOk()->json('data.0.id');
     Sanctum::actingAs($owner);
-    $ownerDelete = $this->deleteJson('/api/v1/organizations/'.$organization->id.'/notifications/'.$id);
-    dump(['owner_delete_status' => $ownerDelete->status(), 'body' => mb_substr($ownerDelete->content(), 0, 4000)]);
-    $ownerDelete->assertNotFound();
+    $this->deleteJson('/api/v1/organizations/'.$organization->id.'/notifications/'.$id)->assertNotFound();
     Sanctum::actingAs($member);
     $this->deleteJson('/api/v1/organizations/'.$organization->id.'/notifications/'.$id)->assertOk();
     $this->assertDatabaseMissing('notifications', ['id' => $id]);

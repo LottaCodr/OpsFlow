@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Notification;
+use App\Models\Organization;
 use App\Support\Paginates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,7 +37,7 @@ class NotificationController
         return response()->json(['message' => 'Notifications marked as read.']);
     }
 
-    public function destroy(Request $request, Notification $notification): JsonResponse
+    public function destroy(Request $request, Organization $organization, Notification $notification): JsonResponse
     {
         abort_unless($notification->user_id === $request->user()->id, 404);
         $notification->delete();
