@@ -8,46 +8,39 @@ import re
 import sys
 
 
+def clean(text: str) -> str:
+    return re.sub(r"\x1b\[[0-9;]*m", "", text)
+
+
 def main() -> int:
     path = sys.argv[1] if len(sys.argv) > 1 else "test-output.txt"
     try:
         with open(path, encoding="utf-8", errors="replace") as handle:
-            lines = handle.read().splitlines()
+            raw = handle.read()
     except OSError as exc:
         print(f"::error::Could not read {path}: {exc}")
         return 0
 
-    found = 0
-    i = 0
-    while i < len(lines):
-        match = re.match(r"\s*FAIL\s+(.*)$", lines[i])
-        if match:
-            found += 1
-            title = match.group(1).strip() or "unknown test"
-            details = []
-            j = i + 1
-            while j < len(lines) and len(details) < 6:
-                stripped = lines[j].strip()
-                if not stripped:
-                    if details:
-                        break
-                    j += 1
-                    continue
-                if not lines[j].startswith(" ") and details:
-                    break
-                details.append(stripped)
-                j += 1
-            message = " | ".join(details)[:800] or title
-            safe_title = title.replace("\n", " ")[:200]
-            print(f"::error title={safe_title}::{message}")
-            i = j
-        else:
-            i += 1
+    text = clean(raw)
+    lines = text.splitlines()
 
-    if found == 0:
-        print("::error::Tests failed but no FAIL lines were found in the output")
-    else:
-        print(f"::error::{found} test(s) failed — see annotations above")
+    # 1) Every failing test marker Pest prints in the run list (⨯ / x / FAIL ... > it).
+    marked = [
+        line.strip()
+        for line in lines
+        if re.match(r"^[✗⨯xX]\s+it\b", line.strip())
+        or re.match(r"^FAIL\b.*\bit\b", line.strip())
+    ]
+    for name in marked[:30]:
+        print(f"::error title=failing test::{name[:250]}")
+
+    # 2) The tail of the run: assertion details + the Tests: summary sit at the end.
+    tail = "\n".join(line for line in lines if line.strip())[-3000:]
+    tail = tail.replace("`", "'")
+    print(f"::error title=Pest output (tail):: {tail}")
+
+    if not marked:
+        print("::error::Tests failed but no failing-test markers were found")
     return 0
 
 
