@@ -34,10 +34,12 @@ def main() -> int:
     for name in marked[:30]:
         print(f"::error title=failing test::{name[:250]}")
 
-    # 2) The tail of the run: assertion details + the Tests: summary sit at the end.
-    tail = "\n".join(line for line in lines if line.strip())[-3000:]
-    tail = tail.replace("`", "'")
-    print(f"::error title=Pest output (tail):: {tail}")
+    # 2) Chunk the whole non-empty output so nothing is lost to truncation.
+    body = "\n".join(line for line in lines if line.strip()).replace("`", "'")
+    size = 1500
+    chunks = [body[i:i + size] for i in range(0, len(body), size)] or ["(empty output)"]
+    for index, chunk in enumerate(chunks[:8], start=1):
+        print(f"::error title=Pest output {index}/{len(chunks)}::{chunk}")
 
     if not marked:
         print("::error::Tests failed but no failing-test markers were found")
